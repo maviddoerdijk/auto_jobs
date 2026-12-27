@@ -1,0 +1,41 @@
+name: Newsletters
+
+on:
+  schedule:
+    # Saturday 23:07: send the new column. Not exactly 23:00, as GitHub is busiest on the hour.
+    - cron: "7 23 * * 6"
+      timezone: "Europe/Amsterdam"
+    # Every hour on Saturday: only log when the new column appeared.
+    - cron: "23 0-22 * * 6"
+      timezone: "Europe/Amsterdam"
+  workflow_dispatch:        # adds a "Run workflow" button, which sends right away
+
+permissions:
+  contents: write           # needed to update newsletters/log.csv
+
+concurrency: newsletters
+
+jobs:
+  newsletters:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for new columns
+        env:
+          INSTAPAPER_USERNAME: ${{ secrets.INSTAPAPER_USERNAME }}
+          INSTAPAPER_PASSWORD: ${{ secrets.INSTAPAPER_PASSWORD }}
+          FLAGS: ${{ github.event.schedule == '23 0-22 * * 6' && '--log-only' || '' }}
+        run: python3 newsletters/send.py $FLAGS
+
+      - name: Save the log
+        if: always()        # also when one source failed, so the others aren't sent twice
+        run: |
+          [ -f newsletters/log.csv ] || exit 0
+          git add newsletters/log.csv
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update newsletter log"
+          git push
