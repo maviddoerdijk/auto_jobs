@@ -1,4 +1,5 @@
 <div align="center">
+
 # 🤖 auto_jobs
 
 Repo with automations for cool jobs that I thought of. Large parts are vibe coded.
